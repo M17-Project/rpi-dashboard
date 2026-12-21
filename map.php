@@ -3,12 +3,10 @@ include 'functions.php';
 $page = 'map';
 include 'header.php';
 ?>
-<div class="cards">
-  <section class="card" style="width:100%;height:600px;position:relative;">
-    <h2>Last heard stations map</h2>
-    <div id="map" style="height:540px;border-radius:12px;"></div>
-  </section>
-</div>
+<section class="card map-panel">
+  <h2>Last heard stations map</h2>
+  <div id="map"></div>
+</section>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
   integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
@@ -27,15 +25,50 @@ const smallIcon = L.icon({
   shadowSize: [26, 26]
 });
 
-var map = L.map('map').setView([20,0], 2);
-// The Humanitarian style: unlike the standard OpenStreetMap tiles it draws
-// country borders even zoomed out to the whole world, where the map starts.
-// Same OpenStreetMap data, no API key; hosted by OpenStreetMap France.
-L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
-  subdomains: 'abc',
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, tiles: <a href="https://www.hotosm.org/" target="_blank" rel="noopener">Humanitarian OSM Team</a>, hosted by <a href="https://openstreetmap.fr/" target="_blank" rel="noopener">OSM France</a>'
+// Any zoom, not just whole steps: zoomed out, the world just fills the map,
+// never smaller, which would show it more than once side by side or grey
+// beyond the poles. The view can't go past the poles either.
+var map = L.map('map', {
+  zoomSnap: 0, zoomDelta: 1, worldCopyJump: true,
+  maxBounds: [[-85.05, -720], [85.05, 720]], maxBoundsViscosity: 1
+});
+const worldZoom = () => Math.log2(Math.max(map.getSize().x, map.getSize().y) / 256);
+map.setMinZoom(worldZoom());
+map.setView([30, 10], worldZoom());
+// The limit above holds when panning; the first view and a resize are
+// pulled inside it here, so nothing beyond the poles shows
+const keepInside = () => map.panInsideBounds(map.options.maxBounds, { animate: false });
+keepInside();
+// A resized window: keep the world filling the map
+map.on('resize', () => {
+  const z = worldZoom();
+  map.setMinZoom(z);
+  if (map.getZoom() < z) map.setZoom(z, { animate: false });
+  keepInside();
+});
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, borders: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>'
 }).addTo(map);
+
+// Country borders, thin, while zoomed out: the OpenStreetMap tiles draw none
+// at the world view, where the map starts, and their own from zoom 5. The
+// lines are Natural Earth's 1:110m land borders (public domain), in
+// borders.geojson.
+const bordersMaxZoom = 4;
+const borders = L.geoJSON(null, {
+  interactive: false,
+  style: { color: '#7a7f88', weight: 0.8, opacity: 0.9 }
+});
+fetch('borders.geojson').then(r => r.json()).then(d => {
+  borders.addData(d);
+  showBorders();
+}).catch(() => {});
+function showBorders() {
+  if (map.getZoom() <= bordersMaxZoom) borders.addTo(map);
+  else borders.remove();
+}
+map.on('zoomend', showBorders);
 
 const markersLayer = L.layerGroup().addTo(map);
 

@@ -26,7 +26,7 @@ $page = $page ?? '';
 <link rel="icon" type="image/png" href="img/favicon.png">
 
 </head>
-<body class="page-<?= h($page) ?><?= in_array($page, ["dashboard", "messages"], true) ? " fit-page" : "" ?>">
+<body class="page-<?= h($page) ?><?= in_array($page, ["dashboard", "messages", "map"], true) ? " fit-page" : "" ?>">
 <div class="layout">
   <aside class="sidebar">
     <div class="sidebar-header">M17 Dashboard</div>

@@ -23,7 +23,7 @@ include 'header.php';
 
     <h3>Map Page</h3>
     <p>
-        The <b>Map</b> page shows the M17 stations that have sent their position (a GNSS packet), heard via RF or through the reflector. The dashboard reads them from the m17-gateway log and puts a pin on the map for each call sign, at its latest position. A pin stays for the "Map marker TTL" set on the Settings page. The map is OpenStreetMap, in the Humanitarian style, which shows country borders even zoomed out.
+        The <b>Map</b> page shows the M17 stations that have sent their position (a GNSS packet), heard via RF or through the reflector. The dashboard reads them from the m17-gateway log and puts a pin on the map for each call sign, at its latest position. A pin stays for the "Map marker TTL" set on the Settings page. The map is OpenStreetMap; zoomed out, where it doesn't draw country borders itself, the dashboard draws them, from Natural Earth.
     </p>
 
     <h3>Gateway Page</h3>

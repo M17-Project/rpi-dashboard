@@ -535,3 +535,20 @@ tbody tr.empty:hover td { background:none; }
 
 /* System card: a CPU running warm */
 .temp-warn { color:#f97316; font-weight:600; }
+
+/* Map page: the map fills the card, which fills the window (fit-page) */
+.map-panel { display:flex; flex-direction:column; }
+body.fit-page .map-panel { flex:1 1 auto; min-height:0; }
+#map { flex:1 1 auto; min-height:300px; border-radius:12px; }
+@media (max-width:760px), (max-height:480px) {
+  #map { flex:none; height:65vh; }
+}
+/* At an in-between zoom Leaflet scales the tiles, and Chromium leaves
+   hairline gaps between them; blending them this way closes the gaps
+   (Leaflet issue #3575). Desktop browsers only: drawn without a graphics
+   card, as some phones and tablets may, it washed the whole map out to
+   grey, and a faint seam is the lesser evil. */
+@media (hover:hover) and (pointer:fine) {
+  #map .leaflet-tile { mix-blend-mode:plus-lighter; }
+  #map .leaflet-tile-container { isolation:isolate; }
+}
