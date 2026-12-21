@@ -110,12 +110,9 @@ include 'header.php';
             </select>
             <?php elseif (isset($choiceFields[$name])): ?>
             <select class="input" name="<?= h($name) ?>">
-              <?php foreach ($choiceFields[$name] as $v => $label): $v = (string)$v; ?>
+              <?php foreach (withCurrentChoice($choiceFields[$name], $val) as $v => $label): $v = (string)$v; ?>
               <option value="<?= h($v) ?>"<?= $v === $val ? ' selected' : '' ?>><?= h($label) ?></option>
               <?php endforeach; ?>
-              <?php if (!array_key_exists($val, $choiceFields[$name])): ?>
-              <option value="<?= h($val) ?>" selected><?= $val === '' ? '(empty: the default)' : h($val) . ' (current setting, not in the list)' ?></option>
-              <?php endif; ?>
             </select>
             <?php else: ?>
             <input class="input" type="text" name="<?= h($name) ?>" value="<?= h($val) ?>">

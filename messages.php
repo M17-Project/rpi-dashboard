@@ -2,13 +2,13 @@
 include 'functions.php';
 $page='messages'; include 'header.php';
 ?>
-<h2>Messaging</h2>
-<div class="table-card">
-<table id="sms">
+<section class="card table-panel"><h2>Messaging</h2>
+<div class="table-scroll">
+<table id="sms" class="fit-table">
 <thead><tr><th>Time</th><th>From</th><th>To</th><th>Message</th></tr></thead>
 <tbody></tbody>
 </table>
-</div>
+</div></section>
 <script>
 // Message text comes from RF and from the reflector: always escape it
 function updateSMS(){
@@ -23,7 +23,9 @@ function updateSMS(){
        <td>${esc(e.smsMessage)}</td>
      </tr>`;
    });
+   if (!data.length) rows = '<tr class="empty"><td colspan="4">No text messages yet.</td></tr>';
    $('#sms tbody').html(rows);
+   fitRows();
  });
 }
 $(function(){updateSMS(); setInterval(updateSMS,2000);});

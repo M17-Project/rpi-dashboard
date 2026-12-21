@@ -28,9 +28,13 @@ const smallIcon = L.icon({
 });
 
 var map = L.map('map').setView([20,0], 2);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 18,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+// The Humanitarian style: unlike the standard OpenStreetMap tiles it draws
+// country borders even zoomed out to the whole world, where the map starts.
+// Same OpenStreetMap data, no API key; hosted by OpenStreetMap France.
+L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+  subdomains: 'abc',
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, tiles: <a href="https://www.hotosm.org/" target="_blank" rel="noopener">Humanitarian OSM Team</a>, hosted by <a href="https://openstreetmap.fr/" target="_blank" rel="noopener">OSM France</a>'
 }).addTo(map);
 
 const markersLayer = L.layerGroup().addTo(map);

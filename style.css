@@ -1,6 +1,6 @@
 
 :root {
-  --footer-height:32px;
+  --footer-height:24px;
   --mint: #73d7af;
   --bg-dark: #0f1115;
   --bg-elev: #1a1d21;
@@ -356,3 +356,182 @@ html.light .btn-secondary {
   color:var(--text-muted);
   font-size:0.8rem;
 }
+
+/* Recent activity: a CAN that isn't 0 */
+.badge {
+  display:inline-block;
+  padding:1px 7px;
+  border-radius:6px;
+  font-size:0.75rem;
+  font-weight:600;
+  line-height:1.4;
+}
+.badge-can { background:var(--hover); color:var(--text-muted); margin-left:6px; font-weight:500; }
+
+/* Call sign links in tables: plain until hovered */
+table a, table a:visited { text-decoration:none; color:var(--text); font-weight:500; }
+table a:hover { text-decoration:underline; }
+
+/* Small link next to a card's title */
+.card h2 { display:flex; align-items:baseline; gap:10px; }
+.card-action, .card-action:visited {
+  margin-left:auto;
+  font-size:0.78rem;
+  font-weight:500;
+  color:var(--text-muted);
+}
+
+/* Phones and narrow windows: the menu becomes a bar along the top, cards
+   stack, the page scrolls, and a table too wide scrolls sideways */
+@media (max-width:760px) {
+  .sidebar {
+    position:static;
+    width:auto;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:2px 4px;
+    padding:10px 12px;
+    border-right:none;
+    border-bottom:1px solid var(--border);
+  }
+  .sidebar-header { width:100%; margin-bottom:6px; font-size:1.05rem; }
+  .sidebar a { margin-bottom:0; padding:6px 8px; font-size:0.85rem; }
+  .sidebar-theme { margin:0 0 0 auto; }
+  .main { margin-left:0; padding:14px 12px calc(var(--footer-height) + 20px); }
+  .cards { flex-direction:column; gap:12px; margin-bottom:16px; }
+  .footer { left:0; padding:0 10px; font-size:0.72rem; overflow:hidden; white-space:nowrap; }
+  .form-grid-2col { grid-template-columns:1fr; }
+  .table-card { overflow-x:auto; }
+  th, td { padding:8px 6px; white-space:nowrap; }
+}
+
+/* Status cards: labels in a muted column, values aligned beside them */
+.kv {
+  display:grid;
+  grid-template-columns:max-content 1fr;
+  gap:5px 18px;
+  margin:4px 0 0;
+  align-items:baseline;
+}
+.kv dt { color:var(--text-muted); }
+.kv dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.kv-note { margin-left:6px; color:var(--text-muted); font-weight:400; font-size:0.82rem; }
+
+/* Editing the Transceiver card */
+.kv-form { align-items:center; }
+.kv-form > label { color:var(--text-muted); }
+.kv-form .input-inline { font-weight:500; }
+.input-num { width:8.5em; }
+.kv-actions { display:flex; gap:8px; margin-top:6px; }
+.btn-small { padding:5px 12px; font-size:0.8rem; }
+#radio_msg { white-space:normal; }
+[hidden] { display:none !important; }
+
+/* Footer captions centred in the lower footer: a tight line box, and links
+   underlined only on hover (an underline adds ink below the text) */
+.footer { line-height:1; }
+/* The captions are centred in the footer's box, which starts below its top
+   border, and their descenders and separators pull the eye down: lift them
+   about 1.5 px so they look centred */
+.footer { padding-bottom:3px; }
+.footer a, .footer a:visited { text-decoration:none; }
+.footer a:hover { text-decoration:underline; }
+
+/* Recent activity: a call still on the air */
+#lastheard tr.live td { background:rgba(115,215,175,0.07); }
+html.light #lastheard tr.live td { background:rgba(40,160,110,0.08); }
+.on-air { color:var(--mint); font-weight:600; white-space:nowrap; }
+html.light .on-air { color:#1f8a5e; }
+@keyframes on-air-blink { 50% { opacity:0.35; } }
+.on-air-dot { animation:on-air-blink 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion:reduce) { .on-air-dot { animation:none; } }
+
+/* Pages whose table fills the window (body.fit-page: the Dashboard and
+   Messaging). The page fits the window and only the table scrolls,
+   vertically, inside its card, so the fixed footer never covers a row. The
+   card is titled inside like the status cards; fitRows() in common.js sizes
+   it to whole rows, stretching them a pixel or two to fill it exactly. */
+body.fit-page .main {
+  height:calc(100vh - var(--footer-height));
+  height:calc(100dvh - var(--footer-height));
+  display:flex;
+  flex-direction:column;
+  padding-top:8px;
+  padding-bottom:8px;
+}
+body.fit-page .cards { flex:none; margin-bottom:16px; }
+
+/* A card with a title and a table under it */
+.table-panel {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  padding:12px 18px 0;
+  overflow:hidden; /* the rows stay inside the rounded corners */
+}
+.table-panel > h2 { flex:none; margin-bottom:2px; }
+/* The cells' own padding lines their text up with the title */
+.table-scroll { margin:0 -10px; }
+body.fit-page .table-panel { flex:1 1 auto; }
+body.fit-page .table-scroll {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;
+  /* scrolling stops on whole rows */
+  scroll-snap-type:y mandatory;
+}
+/* The header row stays on top while the rows scroll under it */
+body.fit-page .fit-table thead th {
+  position:sticky;
+  top:0;
+  z-index:1;
+  background:var(--bg-elev);
+  /* a collapsed border doesn't stay with a sticky cell; draw it instead */
+  border-bottom:none;
+  box-shadow:inset 0 -1px 0 var(--border);
+}
+body.fit-page .fit-table tbody tr { scroll-snap-align:start; }
+/* The separator is drawn above each row, not below, so the last row that
+   fits has no line under it at the card's edge: the next row, scrolled out
+   of view, owns that line */
+body.fit-page .fit-table tbody td {
+  border-bottom:none;
+  /* --row-extra: what fitRows() shares out to fill the card with whole rows */
+  padding-top:calc(9px + var(--row-extra, 0px) / 2);
+  padding-bottom:calc(9px + var(--row-extra, 0px) / 2);
+}
+body.fit-page .fit-table tbody tr + tr td { border-top:1px solid var(--border); }
+
+/* Phones, narrow or low windows: the page scrolls as other pages do, and a
+   table too wide scrolls sideways */
+@media (max-width:760px), (max-height:480px) {
+  body.fit-page .main { height:auto; display:block; padding-top:14px; padding-bottom:calc(var(--footer-height) + 20px); }
+  body.fit-page .table-panel { padding-bottom:6px; }
+  body.fit-page .table-scroll { overflow-y:visible; overflow-x:auto; scroll-snap-type:none; height:auto !important; }
+  body.fit-page .fit-table thead th { position:static; }
+}
+@media (max-width:760px) {
+  body.fit-page .fit-table tbody td { padding-top:8px; padding-bottom:8px; }
+}
+/* A table with nothing in it yet */
+tr.empty td { color:var(--text-muted); font-style:italic; }
+tbody tr.empty:hover td { background:none; }
+/* Phones: cells have 6 px of padding there, so the table moves less to line
+   their text up with the card's title */
+@media (max-width:760px) {
+  .table-scroll { margin:0 -6px; }
+}
+
+/* The sidebar title starts where the menu entries' icons do: the entries
+   have 9 px of padding inside their highlight */
+.sidebar-header { padding-left:9px; }
+@media (max-width:760px) {
+  .sidebar-header { padding-left:8px; }
+}
+
+/* System card: a CPU running warm */
+.temp-warn { color:#f97316; font-weight:600; }

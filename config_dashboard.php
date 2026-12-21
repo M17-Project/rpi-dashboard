@@ -129,7 +129,7 @@ function pathSelect($name, $config) {
 <div class="form-grid-2col">
 <div class="form-field"><label>M17 Gateway log file</label><?= pathSelect('gateway_log_file', $config) ?></div>
 <div class="form-field"><label>M17 Gateway configuration file</label><?= pathSelect('gateway_config_file', $config) ?></div>
-<div class="form-field"><label>Max. "Recent activity" entries</label><input class="input" type="number" min="1" max="500" name="maxlines" value="<?= h($config['maxlines']) ?>"></div>
+<div class="form-field"><label>"Recent activity": entries to keep</label><input class="input" type="number" min="1" max="500" name="maxlines" value="<?= h($config['maxlines']) ?>" title="The table shows as many as fit the window and scrolls for the rest"></div>
 <div class="form-field"><label>Max. text messages</label><input class="input" type="number" min="1" max="500" name="sms_max" value="<?= h($config['sms_max']) ?>"></div>
 <div class="form-field"><label>Timezone</label>
 <select class="input" name="timezone">

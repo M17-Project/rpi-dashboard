@@ -15,7 +15,7 @@ $defaultConfig = [
     'gateway_config_file' => 'files/m17-gateway.ini',
     'hostfile' => 'files/M17Hosts.txt',
     'override_hostfile' => 'files/OverrideHosts.txt',
-    'maxlines' => '15',
+    'maxlines' => '50',  // the table scrolls; this is how far back
     'sms_max' => '20',
     'timezone' => 'UTC',
     'unit_system' => 'metric',
@@ -276,8 +276,9 @@ function gatewayVersion() {
 // so saving only changes the values that were edited.
 // Returns [lines, fields] where fields maps "Section__Key" to
 // [section, key, value, line index].
-function readIni($file) {
-    $lines = @file($file, FILE_IGNORE_NEW_LINES);
+function readIni($file, $lines = null) {
+    // With $lines, parse those instead of reading $file
+    if ($lines === null) $lines = @file($file, FILE_IGNORE_NEW_LINES);
     if ($lines === false) return [null, []];
     $fields = [];
     $section = '';
@@ -332,3 +333,179 @@ function reflectorNames() {
 // Reflector modules are single letters
 const REFLECTOR_MODULES = ['A','B','C','D','E','F','G','H','I','J','K','L','M',
                            'N','O','P','Q','R','S','T','U','V','W','X','Y','Z'];
+
+// The receive and transmit lines of the dashboard's Transceiver card, as the
+// installed HAT takes them: [label, value, note] each, the note shown quieter
+// after the value. $gw is the parsed gateway configuration, $ident what
+// modemIdent() returned.
+//   CC1200: TX level from [Radio] Power, in dBm; it has no receive setting.
+//   MMDVM: RX level and TX deviation (RXLevel, TXLevel), and on hotspot boards
+//     (ADF7021: MMDVM_HS, ZUMspot, ...) the TX level, RFLevel. A repeater
+//     board ("MMDVM" and a date) gets its power from the attached radio, so
+//     RFLevel means nothing there.
+//   SX1255: the receive gains or the AGC, and the DAC / mixer gains.
+function radioRows($gw, $ident) {
+    $modem = $gw['Modem'] ?? [];
+    $type = strtolower(trim((string)($modem['Type'] ?? '')));
+    $ini = fn($k, $default) => ($v = trim((string)($modem[$k] ?? ''))) !== '' ? $v : $default;
+    // A real minus sign reads better than a hyphen in a number
+    $num = fn($v) => str_replace('-', '−', (string)$v);
+    $pct = fn($k, $default) => (is_numeric($v = $ini($k, $default)) ? $v : $default) . ' %';
+    $rows = [];
+
+    if ($type === 'cc1200' || $type === 'cc1200v2') {
+        $p = trim((string)($gw['Radio']['Power'] ?? ''));
+        $rows[] = ['TX level', is_numeric($p) ? $num($p) . ' dBm' : 'N/A', ''];
+    } else if ($type === 'mmdvm') {
+        $rows[] = ['RX level', $pct('RXLevel', '50'), ''];
+        $rows[] = ['TX deviation', $pct('TXLevel', '50'), ''];
+        $repeater = (bool)preg_match('/^MMDVM\s+\d{8}\b/', trim((string)($ident['ident'] ?? '')));
+        if (!$repeater) {
+            $rows[] = ['TX level', $pct('RFLevel', '100'), 'RF level'];
+        }
+    } else if ($type === 'sx1255') {
+        $agc = in_array(strtolower($ini('AGC', '')), ['true', '1', 'yes', 'on'], true);
+        $lna = $ini('LNAGain', $agc ? '48' : '24');
+        $pga = $ini('PGAGain', $agc ? '24' : '0');
+        $rows[] = $agc
+            // The top gains are worth a note only if they aren't the usual,
+            // most sensitive ones
+            ? ['RX gain', 'AGC', ($lna === '48' && max(24, (int)$pga) === 24) ? '' : "up to LNA $lna / PGA " . max(24, (int)$pga) . ' dB']
+            : ['RX gain', "$lna / $pga dB", 'LNA / PGA'];
+        $rows[] = ['TX level', $num($ini('DACGain', '-3')) . ' dB / ' . $num($ini('MixerGain', '-12')) . ' dB', 'DAC / mixer'];
+    }
+    return $rows;
+}
+
+// Set $key in [$section] of the lines read by readIni() to $value: the line
+// it is on if the key is there, else a new line at the end of the section
+// (after its last setting), or a new section at the end of the file.
+// $fields is updated to match.
+function iniSetValue(&$lines, &$fields, $section, $key, $value) {
+    $name = $section . '__' . $key;
+    if (isset($fields[$name])) {
+        $lines[$fields[$name][3]] = setIniLine($lines[$fields[$name][3]], $value);
+        $fields[$name][2] = $value;
+        return;
+    }
+    $last = null;
+    $inSection = false;
+    foreach ($lines as $i => $line) {
+        if (preg_match('/^\s*\[([^\]]+)\]\s*$/', $line, $m)) {
+            $inSection = (trim($m[1]) === $section);
+            if ($inSection) $last = $i;
+        } else if ($inSection && trim($line) !== '' && !preg_match('/^\s*[;#]/', $line)) {
+            $last = $i;
+        }
+    }
+    if ($last === null) {
+        $lines[] = '';
+        $lines[] = "[$section]";
+        $last = count($lines) - 1;
+    }
+    array_splice($lines, $last + 1, 0, ["$key=$value"]);
+    [, $fields] = readIni(null, $lines);
+}
+
+// m17-gateway's own check of a configuration (-check-config), so the
+// dashboard never saves one the gateway would refuse: it knows the frequency
+// and power limits of each HAT, which HATs can do duplex, and so on. Returns
+// [true, []], [false, errors] or [null, []] if the installed gateway can't
+// check (too old, or not found).
+const GATEWAY_BINARY = '/opt/m17/m17-gateway/m17-gateway';
+
+function gatewayCheckConfig($content) {
+    if (!is_executable(GATEWAY_BINARY)) return [null, []];
+    // In files/, which the web server can write and doesn't serve
+    $tmp = @tempnam(__DIR__ . '/files', 'check-');
+    if ($tmp === false || file_put_contents($tmp, $content) !== strlen($content)) {
+        if ($tmp) @unlink($tmp);
+        return [null, []];
+    }
+    exec(escapeshellarg(GATEWAY_BINARY) . ' -check-config -config ' . escapeshellarg($tmp) . ' 2>&1', $out, $rc);
+    @unlink($tmp);
+    if ($rc === 2 && preg_grep('/flag provided but not defined/', $out)) return [null, []];
+    $errors = [];
+    foreach ($out as $line) {
+        if (strpos($line, 'error: ') === 0) $errors[] = substr($line, 7);
+    }
+    if ($rc !== 0 && !$errors) $errors[] = 'm17-gateway rejected the configuration (exit status ' . $rc . ').';
+    return [$rc === 0, $errors];
+}
+
+// The settings the Transceiver card can edit for the installed HAT, by key:
+// section, label, kind (mhz, number or choice), options for a choice
+// (value => label), the value in use (the gateway's default if the key is not
+// set; MHz for a frequency) and a note. A field with 'without' => key is
+// only for when that switch is off: the receive gains, which with the AGC on
+// are only the most it may use. set_radio.php accepts only these.
+function radioEditFields($gw, $ident) {
+    $modem = $gw['Modem'] ?? [];
+    $type = strtolower(trim((string)($modem['Type'] ?? '')));
+    $get = fn($sec, $k, $default) => ($v = trim((string)($gw[$sec][$k] ?? ''))) !== '' ? $v : $default;
+    $mhz = fn($k) => is_numeric($hz = $get('Radio', $k, '')) ? rtrim(rtrim(sprintf('%.6f', $hz / 1e6), '0'), '.') : '';
+    $minus = fn($v) => str_replace('-', '−', (string)$v);
+    $same = fn($values, $unit = '') => array_combine(array_map('strval', $values), array_map(fn($v) => $minus($v) . $unit, $values));
+    $f = [];
+
+    $f['RXFrequency'] = ['section' => 'Radio', 'label' => 'RX', 'kind' => 'mhz', 'value' => $mhz('RXFrequency'), 'note' => 'MHz'];
+    $f['TXFrequency'] = ['section' => 'Radio', 'label' => 'TX', 'kind' => 'mhz', 'value' => $mhz('TXFrequency'), 'note' => 'MHz'];
+    // The CC1200 HAT is half duplex
+    if ($type !== 'cc1200' && $type !== 'cc1200v2') {
+        $f['Duplex'] = ['section' => 'Radio', 'label' => 'Mode', 'kind' => 'choice',
+            'options' => ['false' => 'Simplex', 'true' => 'Duplex'], 'value' => strtolower($get('Radio', 'Duplex', 'false')), 'note' => ''];
+    }
+
+    if ($type === 'cc1200' || $type === 'cc1200v2') {
+        $f['Power'] = ['section' => 'Radio', 'label' => 'TX level', 'kind' => 'number', 'value' => $get('Radio', 'Power', ''), 'note' => 'dBm'];
+    } else if ($type === 'mmdvm') {
+        $f['RXLevel'] = ['section' => 'Modem', 'label' => 'RX level', 'kind' => 'number', 'value' => $get('Modem', 'RXLevel', '50'), 'note' => '%'];
+        $f['TXLevel'] = ['section' => 'Modem', 'label' => 'TX deviation', 'kind' => 'number', 'value' => $get('Modem', 'TXLevel', '50'), 'note' => '%'];
+        if (!preg_match('/^MMDVM\s+\d{8}\b/', trim((string)($ident['ident'] ?? '')))) {
+            $f['RFLevel'] = ['section' => 'Modem', 'label' => 'TX level', 'kind' => 'number', 'value' => $get('Modem', 'RFLevel', '100'), 'note' => '% RF level'];
+        }
+    } else if ($type === 'sx1255') {
+        $agc = in_array(strtolower($get('Modem', 'AGC', 'false')), ['true', '1', 'yes', 'on'], true);
+        $f['AGC'] = ['section' => 'Modem', 'label' => 'AGC', 'kind' => 'choice',
+            'options' => ['true' => 'On', 'false' => 'Off'], 'value' => $agc ? 'true' : 'false', 'note' => 'm17-gateway with AGC support'];
+        $f['LNAGain'] = ['section' => 'Modem', 'label' => 'LNA gain', 'kind' => 'choice',
+            'options' => $same([48, 42, 36, 24, 12, 0], ' dB'), 'value' => $get('Modem', 'LNAGain', $agc ? '48' : '24'), 'note' => '', 'without' => 'AGC'];
+        $f['PGAGain'] = ['section' => 'Modem', 'label' => 'PGA gain', 'kind' => 'choice',
+            'options' => $same(range(30, 0, -2), ' dB'), 'value' => $get('Modem', 'PGAGain', $agc ? '24' : '0'), 'note' => '', 'without' => 'AGC'];
+        $f['DACGain'] = ['section' => 'Modem', 'label' => 'TX DAC', 'kind' => 'choice',
+            'options' => $same([0, -3, -6, -9], ' dB'), 'value' => $get('Modem', 'DACGain', '-3'), 'note' => ''];
+        $mixer = [];
+        for ($v = -7.5; $v >= -37.5; $v -= 2) $mixer[] = $v;
+        $f['MixerGain'] = ['section' => 'Modem', 'label' => 'TX mixer', 'kind' => 'choice',
+            'options' => $same($mixer, ' dB'), 'value' => $get('Modem', 'MixerGain', '-12'), 'note' => ''];
+    }
+    // A value set by hand that isn't one of the choices is kept, in its place
+    foreach ($f as &$field) {
+        if ($field['kind'] === 'choice') {
+            $field['options'] = withCurrentChoice($field['options'], $field['value']);
+        }
+    }
+    return $f;
+}
+
+// The choices for a list, with the value in use added if it isn't one of
+// them, marked "(current)": in numeric order if the choices are numbers
+// (keeping their direction), else at the end. Its label takes the unit of
+// the others, e.g. " dB".
+function withCurrentChoice($options, $value) {
+    $value = (string)$value;
+    if (array_key_exists($value, $options)) return $options;
+    $keys = array_map('strval', array_keys($options));
+    $numeric = $keys && is_numeric($value) && count(array_filter($keys, 'is_numeric')) === count($keys);
+    $unit = '';
+    if ($numeric && preg_match('/\s\S+$/u', (string)reset($options), $m)) $unit = $m[0];
+    $label = ($numeric ? str_replace('-', '−', $value) . $unit : ($value === '' ? '(empty: the default)' : $value)) . ($value === '' ? '' : ' (current)');
+    $out = [];
+    foreach ($options as $k => $l) $out[(string)$k] = $l;
+    $out[$value] = $label;
+    if ($numeric) {
+        $down = (float)$keys[0] > (float)end($keys);
+        uksort($out, fn($a, $b) => $down ? ((float)$b <=> (float)$a) : ((float)$a <=> (float)$b));
+    }
+    return $out;
+}
