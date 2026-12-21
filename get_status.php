@@ -44,9 +44,14 @@ if ($running) {
     }
 }
 
+// What the gateway is configured to connect to, shown while it isn't connected
+$gw = @parse_ini_file($config['gateway_config_file'], true, INI_SCANNER_RAW) ?: [];
+
 echo json_encode([
     'connected_ref' => $ref,
     'connected_mod' => $mod,
+    'configured_ref' => trim((string)($gw['Reflector']['Name'] ?? '')),
+    'configured_mod' => trim((string)($gw['Reflector']['Module'] ?? '')),
     'radio_status' => $radio,
     'gateway_status' => $running ? 'Running' : 'Inoperational',
 ]);

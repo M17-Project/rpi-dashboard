@@ -5,32 +5,6 @@ requireAdmin();
 
 $iniFile = $config['gateway_config_file'];
 
-// Read the INI file line by line, keeping comments, blank lines and order,
-// so saving only changes the values that were edited.
-// Returns [lines, fields] where fields maps "Section__Key" to
-// [section, key, value, line index].
-function readIni($file) {
-    $lines = @file($file, FILE_IGNORE_NEW_LINES);
-    if ($lines === false) return [null, []];
-    $fields = [];
-    $section = '';
-    foreach ($lines as $i => $line) {
-        if (preg_match('/^\s*\[([^\]]+)\]\s*$/', $line, $m)) {
-            $section = trim($m[1]);
-        } else if (preg_match('/^\s*([^=;#\s][^=]*?)\s*=\s*(.*?)\s*$/', $line, $m)) {
-            $fields[$section . '__' . $m[1]] = [$section, $m[1], $m[2], $i];
-        }
-    }
-    return [$lines, $fields];
-}
-
-// A value is written verbatim, so it must not contain anything that would
-// change how the line is parsed: line breaks or other control characters,
-// comment markers or quotes.
-function validIniValue($v) {
-    return !preg_match('/[\x00-\x1f\x7f;#"`\\\\]/', $v);
-}
-
 [$lines, $fields] = readIni($iniFile);
 $message = '';
 
@@ -41,6 +15,12 @@ $alsaFields = [
     'Modem__ALSAPlaybackDevice' => 'play',
 ];
 $alsaDevices = alsaDevices();
+// The reflector and its module are picked from lists too
+$reflectors = reflectorNames();
+$choiceFields = [
+    'Reflector__Name' => ['' => 'None (RF only)'] + array_combine($reflectors, $reflectors),
+    'Reflector__Module' => array_combine(REFLECTOR_MODULES, REFLECTOR_MODULES),
+];
 $errors = [];
 
 if ($lines !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -56,15 +36,12 @@ if ($lines !== null && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "$section / $key: line breaks, quotes, backslashes, ';' and '#' are not allowed.";
             continue;
         }
-        $lines[$i] = preg_replace('/^(\s*[^=]*?\s*=\s*).*$/', '${1}', $lines[$i]) . $value;
+        $lines[$i] = setIniLine($lines[$i], $value);
         $changed = true;
     }
 
     if (!$errors && $changed) {
-        $content = implode("\n", $lines) . "\n";
-        // The file is a symlink into /etc, so it can't be replaced atomically
-        // with rename(); at least check that everything was written.
-        if (file_put_contents($iniFile, $content, LOCK_EX) !== strlen($content)) {
+        if (!writeIni($iniFile, $lines)) {
             $errors[] = 'Could not write the gateway configuration file.';
         } else {
             $message = 'Configuration saved.';
@@ -112,6 +89,15 @@ include 'header.php';
               <?php endforeach; ?>
               <?php if (!$found): ?>
               <option value="<?= h($val) ?>" selected><?= h($val) ?> (current setting, not found)</option>
+              <?php endif; ?>
+            </select>
+            <?php elseif (isset($choiceFields[$name])): ?>
+            <select class="input" name="<?= h($name) ?>">
+              <?php foreach ($choiceFields[$name] as $v => $label): $v = (string)$v; ?>
+              <option value="<?= h($v) ?>"<?= $v === $val ? ' selected' : '' ?>><?= h($label) ?></option>
+              <?php endforeach; ?>
+              <?php if (!array_key_exists($val, $choiceFields[$name])): ?>
+              <option value="<?= h($val) ?>" selected><?= h($val) ?> (current setting, not in the list)</option>
               <?php endif; ?>
             </select>
             <?php else: ?>

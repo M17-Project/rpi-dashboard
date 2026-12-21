@@ -271,3 +271,64 @@ function gatewayVersion() {
     @file_put_contents($cache, $v);
     return $v;
 }
+
+// Read an INI file line by line, keeping comments, blank lines and order,
+// so saving only changes the values that were edited.
+// Returns [lines, fields] where fields maps "Section__Key" to
+// [section, key, value, line index].
+function readIni($file) {
+    $lines = @file($file, FILE_IGNORE_NEW_LINES);
+    if ($lines === false) return [null, []];
+    $fields = [];
+    $section = '';
+    foreach ($lines as $i => $line) {
+        if (preg_match('/^\s*\[([^\]]+)\]\s*$/', $line, $m)) {
+            $section = trim($m[1]);
+        } else if (preg_match('/^\s*([^=;#\s][^=]*?)\s*=\s*(.*?)\s*$/', $line, $m)) {
+            $fields[$section . '__' . $m[1]] = [$section, $m[1], $m[2], $i];
+        }
+    }
+    return [$lines, $fields];
+}
+
+// A value is written verbatim, so it must not contain anything that would
+// change how the line is parsed: line breaks or other control characters,
+// comment markers or quotes.
+function validIniValue($v) {
+    return !preg_match('/[\x00-\x1f\x7f;#"`\\\\]/', $v);
+}
+
+// Replace the value on one line read by readIni(), keeping the key and its spacing
+function setIniLine($line, $value) {
+    return preg_replace('/^(\s*[^=]*?\s*=\s*).*$/', '${1}', $line) . $value;
+}
+
+// Write the lines read by readIni() back. The file is a symlink into /etc, so
+// it can't be replaced atomically with rename(); at least check that
+// everything was written.
+function writeIni($file, $lines) {
+    $content = implode("\n", $lines) . "\n";
+    return file_put_contents($file, $content, LOCK_EX) === strlen($content);
+}
+
+// Reflector names from the host file and the override host file, sorted and
+// without duplicates. Each non-comment line is "NAME ADDRESS PORT".
+function reflectorNames() {
+    global $config;
+    $names = [];
+    foreach ([$config['hostfile'], $config['override_hostfile']] as $file) {
+        foreach (@file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#') continue;
+            $name = preg_split('/\s+/', $line)[0];
+            if (validIniValue($name)) $names[$name] = true;
+        }
+    }
+    $names = array_keys($names);
+    natcasesort($names);
+    return array_values($names);
+}
+
+// Reflector modules are single letters
+const REFLECTOR_MODULES = ['A','B','C','D','E','F','G','H','I','J','K','L','M',
+                           'N','O','P','Q','R','S','T','U','V','W','X','Y','Z'];

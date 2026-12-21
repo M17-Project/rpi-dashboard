@@ -2,7 +2,7 @@
 include 'functions.php';
 include 'auth.php';
 
-$allowedNext = ['config_gateway.php', 'config_dashboard.php'];
+$allowedNext = ['config_gateway.php', 'config_dashboard.php', 'index.php'];
 $next = $_GET['next'] ?? '';
 if (!in_array($next, $allowedNext, true)) $next = 'config_dashboard.php';
 
