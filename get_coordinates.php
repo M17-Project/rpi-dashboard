@@ -5,17 +5,30 @@ include 'functions.php';
 $metric = ($config['unit_system'] === 'metric');
 $oldest = time() - $config['map_marker_ttl'] * 60;
 
-// Latest position per call sign
+// Latest position per call sign. The log is read from the end until its
+// entries are older than the marker TTL, so a pin stays as long as the TTL
+// says however busy the log is. The byte limit keeps a huge log from stalling
+// the request: positions older than that are not shown.
 $locations = [];
+$n = 0;
 
-foreach (readLogEntries($config['gateway_log_file'], 1000) as $e) {
-    if ($e['subtype'] !== 'GNSS' || !isset($e['src'], $e['latitude'], $e['longitude'])) continue;
+foreach (reverseLines($config['gateway_log_file'], 4 * 1024 * 1024) as $line) {
+    // Only GNSS lines are decoded; for the others the time is checked now
+    // and then, which is enough to stop near the TTL
+    $gnss = strpos($line, '"GNSS"') !== false;
+    if (!$gnss && ++$n % 200 !== 0) continue;
+    $e = json_decode($line, true);
+    if (!is_array($e) || !isset($e['time'])) continue;
+    $dt = logTime($e['time']);
+    if (!$dt) continue;
+    if ($dt->getTimestamp() < $oldest) break;
+
+    if (($e['subtype'] ?? '') !== 'GNSS' || !isset($e['src'], $e['latitude'], $e['longitude'])) continue;
     if (!is_numeric($e['latitude']) || !is_numeric($e['longitude'])) continue;
 
-    $dt = logTime($e['time']);
-    if (!$dt || $dt->getTimestamp() < $oldest) continue;
-
     $call = trim((string)$e['src']);
+    // Reading backwards, the first position of a call sign is its latest
+    if (isset($locations[$call])) continue;
     $base = preg_replace('/[^A-Za-z0-9].*$/', '', $call);
 
     // Label shown when a pin is clicked. Everything from the log is escaped.
@@ -33,7 +46,6 @@ foreach (readLogEntries($config['gateway_log_file'], 1000) as $e) {
     }
     $label .= '<br>Time: ' . h($dt->format($metric ? 'd/m/Y H:i' : 'm/d/Y h:i A'));
 
-    // Later entries replace earlier ones for the same call sign
     $locations[$call] = [
         'lat' => (float)$e['latitude'],
         'lon' => (float)$e['longitude'],

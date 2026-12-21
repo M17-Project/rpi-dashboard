@@ -35,23 +35,40 @@ include 'header.php';
         <li><b>General - DashboardLog:</b> The full path to where m17-gateway will write its log file (default: /opt/m17/m17-gateway/dashboard.log)</li>
         <li><b>Radio - RXFrequency:</b> The receive frequency of your hotspot, in Hz</li>
         <li><b>Radio - TXFrequency:</b> The transmit frequency of your hotspot, in Hz</li>
-        <li><b>Radio - Power:</b> The output power of your hotspot, in dBm (default: 10)</li>
-        <li><b>Radio - AFC:</b> Enable/disable the automatic frequency correction (default: true)</li>
+        <li><b>General - AudioDir:</b> The directory of the voice clips m17-gateway uses for link announcements (default: audio/)</li>
+        <li><b>Radio - Power:</b> CC1200 HATs only. The output power of your hotspot, in dBm, -16 to 14 (default: 10). SX1255 HATs set their level with DACGain and MixerGain, MMDVM boards with RFLevel</li>
+        <li><b>Radio - AFC:</b> CC1200 HATs only. Enable/disable the automatic frequency correction (default: true)</li>
         <li><b>Radio - FrequencyCorr:</b> Manual frequency correction if your hotspot is not exactly on frequency (default: 0, can be positive or negative)</li>
         <li><b>Radio - Duplex:</b> Defines if a simplex or duplex hotspot is used (default: false)</li>
+        <li><b>Radio - RXHoldoff / PacketGap:</b> Before sending a packet (a text message), m17-gateway waits until nothing has been received for RXHoldoff, and at least PacketGap after its own last transmission (default: 500ms and 250ms)</li>
         <li><b>Reflector - HostFile:</b> Location of the M17 host file, which lists all M17 reflectors with their addresses and ports. The installer points it to the dashboard's copy, which the "Update hostfile" button on the Settings page refreshes (default: /opt/m17/rpi-dashboard/files/M17Hosts.txt)</li>
         <li><b>Reflector - OverrideHostFile:</b> Location of the M17 host override file. Use this file to add custom reflectors that are not in the official host file (default: /opt/m17/rpi-dashboard/files/OverrideHosts.txt)</li>
         <li><b>Reflector - Name:</b> The reflector you want to connect to. Leave it empty to run without a reflector, RF only (default: M17-M17)</li>
         <li><b>Reflector - Module:</b> The reflector module you want to connect to (default: C)</li>
-        <li><b>Log - Level:</b> The log level of m17-gateway: ERROR, INFO or DEBUG. Affects the detail but also the size of the log (default: DEBUG)</li>
-        <li><b>Modem - Type:</b> The HAT type: cc1200, sx1255 or mmdvm. The installer sets it to match the HAT you select</li>
+        <li><b>Log - Level:</b> The log level of m17-gateway: ERROR, WARN (m17-gateway 0.11.8 or later), INFO or DEBUG. Affects the detail but also the size of the log (default: DEBUG)</li>
+        <li><b>Modem - Type:</b> The HAT type: cc1200, cc1200v2, sx1255 or mmdvm. The installer sets it to match the HAT you select</li>
         <li><b>Modem - Port:</b> CC1200 and MMDVM HATs. The serial port m17-gateway uses to talk to the HAT (default: /dev/ttyAMA0)</li>
         <li><b>Modem - Speed:</b> CC1200 and MMDVM HATs. Baud rate of the serial connection (default: 460800 for CC1200, typically 115200 or 460800 for MMDVM)</li>
         <li><b>Modem - NRSTPin / Boot0Pin:</b> CC1200 HATs only. GPIO pins used to reset the HAT and to start its bootloader (default: 21 and 20)</li>
+        <li><b>Modem - ZMQPort:</b> CC1200 HATs only. For debugging: publishes the received baseband on this TCP port (default: 0, off)</li>
         <li><b>Modem - ALSACaptureDevice / ALSAPlaybackDevice:</b> SX1255 HATs only. The sound devices for receiving and transmitting, chosen from a list of the devices found on the Raspberry Pi. "Automatic" lets m17-gateway find the SX1255 itself, which normally works (default: Automatic)</li>
+        <li><b>Modem - SPIDevice / GPIOChip / ResetPin:</b> SX1255 HATs only. How m17-gateway controls the chip and resets it (default: /dev/spidev0.0, gpiochip0 and 25). Change them only for another board</li>
+        <li><b>Modem - LNAGain:</b> SX1255 HATs only. Receive gain of the low-noise amplifier, in dB: 0, 12, 24, 36, 42 or 48 (default: 24). Without the AGC it is a compromise: too little and weak stations are lost in the noise, too much and a strong one nearby overloads the receiver. Both show as a rising bit error rate (BER) in Recent activity. With the AGC on it is the most gain the AGC uses: set it to 48</li>
+        <li><b>Modem - PGAGain:</b> SX1255 HATs only. Receive gain of the programmable amplifier after the mixer, 0 to 30 dB in 2 dB steps (default: 0). With the AGC on it is the most PGA gain the AGC uses: set it to 24</li>
+        <li><b>Modem - AGC:</b> SX1255 HATs only. Automatic gain control: m17-gateway sets the LNA and PGA gains itself from the received signal, turning them down when a strong station comes near overloading the receiver and back up after a quiet time (default: false). This page shows only settings that are in the configuration file: to turn the AGC on, add <code>AGC = true</code> to the [Modem] section of /etc/m17-gateway.ini once, then it is listed here (m17-gateway with AGC support only)</li>
+        <li><b>Modem - AGCRelease:</b> SX1255 HATs only. Seconds the received signal must stay quiet before the AGC gives gain back, at least 1 (default: 10). Long enough that the gain stays down between the overs of a nearby station, whose next over would otherwise start by overloading the receiver</li>
+        <li><b>Modem - DACGain / MixerGain:</b> SX1255 HATs only. Together they set the transmit level: DACGain 0, -3, -6 or -9 dB, MixerGain -37.5 to -7.5 dB in 2 dB steps (default: -3 and -12). Both are relative to the chip's full scale, not the power at the antenna</li>
+        <li><b>Modem - RawIQCapture / RawIQSeconds:</b> SX1255 HATs only. For diagnostics: write RawIQSeconds of the raw received I/Q samples to this file, then stop (about 1 MB a second; default: empty, off, and 20)</li>
+        <li><b>Modem - Protocol:</b> MMDVM boards only. How the board is connected: uart</li>
+        <li><b>Modem - RXInvert / TXInvert / PTTInvert:</b> MMDVM boards only. Invert the received signal, the transmitted signal or the PTT line (default: false, true and false)</li>
+        <li><b>Modem - Debug:</b> MMDVM boards only. Ask the firmware for debug messages, logged at DEBUG level (default: false)</li>
+        <li><b>Modem - TXDelay / TXHang:</b> MMDVM boards only. Extra delay after keying up, in milliseconds, and how long the transmitter stays keyed after a transmission, in seconds (default: 100 and 5)</li>
+        <li><b>Modem - RXLevel / TXLevel:</b> MMDVM boards only. Receive level and transmit level (deviation), in percent (default: 50 and 50)</li>
+        <li><b>Modem - RXDCOffset / TXDCOffset:</b> MMDVM boards only. DC offsets of the received and transmitted signal, -128 to 127 (default: 0)</li>
+        <li><b>Modem - RFLevel:</b> MMDVM_HS boards only. Transmit power in percent, 0 to 100 (default: 100)</li>
     </ul>
     <p>
-        Please note that all fields on this page are extracted from the gateway configuration file. If a new configuration item will be added to the config file, it will show up here, too. If an item will be removed, it will disappear here.
+        Settings with a fixed set of values (reflector and module, true/false settings, log level, HAT type, the SX1255 gains) are picked from lists, so a typo can't slip in: m17-gateway quietly uses the default for a value it can't read. Please note that all fields on this page are extracted from the gateway configuration file. If a new configuration item will be added to the config file, it will show up here, too. If an item will be removed, it will disappear here.
     </p>
 
     <h3>Admin Login</h3>

@@ -15,11 +15,28 @@ $alsaFields = [
     'Modem__ALSAPlaybackDevice' => 'play',
 ];
 $alsaDevices = alsaDevices();
-// The reflector and its module are picked from lists too
+// Settings with a fixed set of values are picked from lists, so a typo can't
+// get in: m17-gateway quietly replaces a value it can't parse with its default.
+// Values are what the gateway accepts; labels are what is shown.
 $reflectors = reflectorNames();
+$same = fn($values) => array_combine($values, $values);
+$bool = ['true' => 'true', 'false' => 'false'];
+$pgaGains = $same(array_map('strval', range(0, 30, 2)));
 $choiceFields = [
-    'Reflector__Name' => ['' => 'None (RF only)'] + array_combine($reflectors, $reflectors),
-    'Reflector__Module' => array_combine(REFLECTOR_MODULES, REFLECTOR_MODULES),
+    'Reflector__Name' => ['' => 'None (RF only)'] + $same($reflectors),
+    'Reflector__Module' => $same(REFLECTOR_MODULES),
+    'Radio__AFC' => $bool,
+    'Radio__Duplex' => $bool,
+    'Log__Level' => ['ERROR' => 'ERROR', 'WARN' => 'WARN (m17-gateway 0.11.8 or later)', 'INFO' => 'INFO', 'DEBUG' => 'DEBUG'],
+    'Modem__Type' => ['cc1200' => 'cc1200', 'cc1200v2' => 'cc1200v2', 'sx1255' => 'sx1255', 'mmdvm' => 'mmdvm', 'dummy' => 'dummy (no radio, for testing)'],
+    'Modem__RXInvert' => $bool,
+    'Modem__TXInvert' => $bool,
+    'Modem__PTTInvert' => $bool,
+    'Modem__Debug' => $bool,
+    'Modem__LNAGain' => $same(['0', '12', '24', '36', '42', '48']),
+    'Modem__PGAGain' => $pgaGains,
+    'Modem__AGC' => $bool,
+    'Modem__DACGain' => $same(['0', '-3', '-6', '-9']),
 ];
 $errors = [];
 
@@ -97,7 +114,7 @@ include 'header.php';
               <option value="<?= h($v) ?>"<?= $v === $val ? ' selected' : '' ?>><?= h($label) ?></option>
               <?php endforeach; ?>
               <?php if (!array_key_exists($val, $choiceFields[$name])): ?>
-              <option value="<?= h($val) ?>" selected><?= h($val) ?> (current setting, not in the list)</option>
+              <option value="<?= h($val) ?>" selected><?= $val === '' ? '(empty: the default)' : h($val) . ' (current setting, not in the list)' ?></option>
               <?php endif; ?>
             </select>
             <?php else: ?>

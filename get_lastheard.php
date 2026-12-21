@@ -57,7 +57,9 @@ foreach ($entries as $e) {
     }
 
     if ($subtype === 'Voice End' && isset($voiceStarts[$src])) {
-        $duration = max(0, $dt->getTimestamp() - $voiceStarts[$src]->getTimestamp());
+        // From the full timestamps, rounded: whole seconds alone can be a
+        // second off (a 6.7 s call from 46.2 to 52.9 s would show 6 s)
+        $duration = (int)max(0, round((float)$dt->format('U.u') - (float)$voiceStarts[$src]->format('U.u')));
         unset($voiceStarts[$src]);
         $hours = intdiv($duration, 3600);
         $minutes = intdiv($duration % 3600, 60);
